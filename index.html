@@ -1,0 +1,3009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Offline-ready BioLab.run file viewer predictor. Enter any filename to see which viewer opens it according to official BioLab.run documentation." />
+  <title>Which Viewer Will Open? — BioLab File Viewer Tester</title>
+  <style>
+    /* =====================================================================
+       Design System — BioLab-inspired Teal & White Scientific Aesthetic
+       All colors verified for WCAG 2.1 AA contrast or better.
+       Zero external fonts, scripts, or network requests.
+       ===================================================================== */
+    :root {
+      --bg-page: #f3f9f8;
+      --bg-card: #ffffff;
+      --bg-subtle: #f6fbfa;
+      --bg-muted: #edf5f4;
+
+      --border: #d4e4e2;
+      --border-strong: #b6d1ce;
+
+      --text-primary: #0d2b2e;
+      --text-secondary: #355459;
+      --text-muted: #527075;
+
+      --teal-900: #114242;
+      --teal-800: #115e59;
+      --teal-700: #0f766e;
+      --teal-600: #0d9488;
+      --teal-500: #14b8a6;
+      --teal-100: #ccfbf1;
+      --teal-50: #effcf9;
+
+      /* Status Tokens (always paired with icon + text label) */
+      --supported-bg: #ecfdf5;
+      --supported-border: #a7f3d0;
+      --supported-text: #065f46;
+      --supported-dot: #059669;
+
+      --unsupported-bg: #fef2f2;
+      --unsupported-border: #fecaca;
+      --unsupported-text: #991b1b;
+      --unsupported-dot: #dc2626;
+
+      --uncertain-bg: #fffbeb;
+      --uncertain-border: #fde68a;
+      --uncertain-text: #92400e;
+      --uncertain-dot: #d97706;
+
+      --error-bg: #fef2f2;
+      --error-border: #fca5a5;
+      --error-text: #991b1b;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --radius-xl: 22px;
+      --radius-pill: 999px;
+
+      --shadow-card: 0 1px 2px rgba(13, 43, 46, 0.04), 0 10px 30px rgba(15, 118, 110, 0.06);
+      --shadow-elevated: 0 4px 12px rgba(13, 43, 46, 0.06), 0 18px 40px rgba(15, 118, 110, 0.09);
+
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+      --focus-ring: 0 0 0 3px rgba(13, 148, 136, 0.35);
+      --transition-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      --transition-smooth: 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      line-height: 1.55;
+      background-color: var(--bg-page);
+      /* Subtle scientific dot matrix + soft teal top ambient wash */
+      background-image:
+        radial-gradient(ellipse 900px 420px at 50% -80px, rgba(20, 184, 166, 0.14), transparent 70%),
+        radial-gradient(rgba(15, 118, 110, 0.07) 1px, transparent 1px);
+      background-size: 100% 100%, 24px 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Skip link for keyboard users */
+    .skip-link {
+      position: absolute;
+      top: -100px;
+      left: 16px;
+      z-index: 1000;
+      padding: 10px 16px;
+      background: var(--teal-800);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .skip-link:focus {
+      top: 16px;
+      outline: 3px solid var(--teal-500);
+      outline-offset: 2px;
+    }
+
+    /* Global accessible focus ring */
+    :focus-visible {
+      outline: 3px solid var(--teal-600);
+      outline-offset: 2px;
+    }
+
+    button:focus:not(:focus-visible),
+    input:focus:not(:focus-visible),
+    summary:focus:not(:focus-visible),
+    a:focus:not(:focus-visible) {
+      outline: none;
+    }
+
+    /* Visually hidden utility for screen readers */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Page Container */
+    .page-shell {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    /* Header */
+    .app-header {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--teal-700), var(--teal-600));
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(15, 118, 110, 0.28);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-name {
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--teal-900);
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .offline-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(13, 43, 46, 0.03);
+    }
+
+    .offline-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--supported-dot);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+    }
+
+    .hero-copy h1 {
+      margin: 0;
+      font-size: clamp(1.75rem, 3.6vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--text-primary);
+    }
+
+    .hero-copy p {
+      margin: 8px 0 0;
+      max-width: 68ch;
+      color: var(--text-secondary);
+      font-size: 1rem;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Tester Card */
+    .tester-card {
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .input-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--text-primary);
+      flex-wrap: wrap;
+    }
+
+    .input-hint {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .tester-controls {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .input-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 14px;
+      color: var(--teal-700);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+
+    .file-input {
+      width: 100%;
+      height: 50px;
+      padding: 0 42px 0 44px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .file-input::placeholder {
+      font-family: var(--font-sans);
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .file-input:hover {
+      border-color: var(--teal-600);
+      background: #ffffff;
+    }
+
+    .file-input:focus {
+      outline: none;
+      border-color: var(--teal-700);
+      background: #ffffff;
+      box-shadow: var(--focus-ring);
+    }
+
+    .file-input[aria-invalid="true"] {
+      border-color: var(--unsupported-dot);
+      background: #fffafa;
+    }
+
+    .input-clear-x {
+      position: absolute;
+      right: 8px;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .input-clear-x:hover {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+    }
+
+    .input-clear-x[hidden] {
+      display: none;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 50px;
+      padding: 0 20px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-sans);
+      font-size: 0.94rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--teal-700);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.24);
+    }
+
+    .btn-primary:hover {
+      background: var(--teal-800);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--text-secondary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      border-color: var(--teal-600);
+    }
+
+    .btn-compact {
+      height: 36px;
+      padding: 0 13px;
+      font-size: 0.83rem;
+      border-radius: var(--radius-sm);
+    }
+
+    /* Live Error Banner */
+    .error-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--error-text);
+      font-size: 0.9rem;
+      font-weight: 500;
+      animation: slideFadeIn var(--transition-smooth);
+    }
+
+    .error-banner[hidden] {
+      display: none;
+    }
+
+    .error-banner svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* Example Chips */
+    .examples-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .examples-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .examples-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .examples-legend {
+      display: inline-flex;
+      gap: 12px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .examples-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .example-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), color var(--transition-fast);
+    }
+
+    .example-chip:hover {
+      background: var(--teal-50);
+      border-color: var(--teal-600);
+      color: var(--teal-900);
+      transform: translateY(-1px);
+    }
+
+    .example-chip .chip-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-supported { background: var(--supported-dot); }
+    .dot-unsupported { background: var(--unsupported-dot); }
+    .dot-uncertain { background: var(--uncertain-dot); }
+
+    /* Result Region */
+    .result-wrapper {
+      margin-bottom: 22px;
+    }
+
+    .result-card {
+      overflow: hidden;
+      animation: slideFadeIn var(--transition-smooth);
+    }
+
+    .result-card.is-refreshing {
+      animation: none;
+    }
+
+    .result-empty {
+      padding: 36px 24px;
+      text-align: center;
+      background: linear-gradient(180deg, #ffffff 0%, var(--bg-subtle) 100%);
+    }
+
+    .empty-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 14px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      background: var(--teal-50);
+      border: 1px solid var(--teal-100);
+      color: var(--teal-700);
+    }
+
+    .result-empty h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--text-primary);
+    }
+
+    .result-empty p {
+      margin: 6px auto 0;
+      max-width: 50ch;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    /* Active Result Header */
+    .result-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--bg-subtle) 0%, #ffffff 100%);
+      flex-wrap: wrap;
+    }
+
+    .result-file-meta {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+
+    .category-icon-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: var(--teal-50);
+      border: 1px solid var(--teal-100);
+      color: var(--teal-700);
+      flex-shrink: 0;
+    }
+
+    .category-icon-box.tone-unsupported {
+      background: var(--unsupported-bg);
+      border-color: var(--unsupported-border);
+      color: var(--unsupported-text);
+    }
+
+    .category-icon-box.tone-uncertain {
+      background: var(--uncertain-bg);
+      border-color: var(--uncertain-border);
+      color: var(--uncertain-text);
+    }
+
+    .result-filename-group {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .result-filename {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: clamp(1rem, 2.2vw, 1.22rem);
+      font-weight: 700;
+      color: var(--text-primary);
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      align-items: center;
+    }
+
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--bg-muted);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .meta-pill.mono {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .result-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 0.84rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .status-badge.supported {
+      background: var(--supported-bg);
+      border-color: var(--supported-border);
+      color: var(--supported-text);
+    }
+
+    .status-badge.unsupported {
+      background: var(--unsupported-bg);
+      border-color: var(--unsupported-border);
+      color: var(--unsupported-text);
+    }
+
+    .status-badge.uncertain {
+      background: var(--uncertain-bg);
+      border-color: var(--uncertain-border);
+      color: var(--uncertain-text);
+    }
+
+    /* Result Body */
+    .result-body {
+      padding: 22px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .viewer-hero {
+      padding: 18px 20px;
+      border-radius: var(--radius-lg);
+      background: var(--teal-50);
+      border: 1px solid var(--teal-100);
+    }
+
+    .viewer-hero.tone-unsupported {
+      background: var(--unsupported-bg);
+      border-color: var(--unsupported-border);
+    }
+
+    .viewer-hero.tone-uncertain {
+      background: var(--uncertain-bg);
+      border-color: var(--uncertain-border);
+    }
+
+    .section-eyebrow {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .viewer-name {
+      margin: 0;
+      font-size: clamp(1.15rem, 2.4vw, 1.42rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--teal-900);
+    }
+
+    .viewer-hero.tone-unsupported .viewer-name {
+      color: var(--unsupported-text);
+    }
+
+    .viewer-hero.tone-uncertain .viewer-name {
+      color: var(--uncertain-text);
+    }
+
+    .viewer-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .viewer-tab-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .viewer-tab-chip.primary {
+      background: var(--teal-700);
+      border-color: var(--teal-700);
+      color: #ffffff;
+    }
+
+    .viewer-tab-chip.primary::after {
+      content: " (default)";
+      font-weight: 500;
+      opacity: 0.9;
+      margin-left: 3px;
+    }
+
+    /* Info Grid inside Result */
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .info-panel {
+      padding: 15px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .info-panel p,
+    .info-panel ul {
+      margin: 0;
+      font-size: 0.91rem;
+      color: var(--text-secondary);
+    }
+
+    .info-panel ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .info-panel.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .parse-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .parse-note svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* Exact Documentation Quote */
+    .doc-quote-box {
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--teal-600);
+    }
+
+    .doc-quote-text {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .doc-quote-meta {
+      margin-top: 6px;
+      font-size: 0.77rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .doc-quote-meta a {
+      color: var(--teal-700);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .doc-quote-meta a:hover {
+      color: var(--teal-900);
+    }
+
+    /* Secondary Grid: History + Reference */
+    .secondary-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .panel-card {
+      padding: 20px 22px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-muted);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    /* History List */
+    .history-empty {
+      margin: 0;
+      padding: 18px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      text-align: center;
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      text-align: left;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .history-item:hover {
+      background: var(--teal-50);
+      border-color: var(--teal-600);
+      transform: translateX(2px);
+    }
+
+    .history-item-main {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .history-filename {
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-status-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+
+    .history-status-label.supported {
+      background: var(--supported-bg);
+      color: var(--supported-text);
+    }
+
+    .history-status-label.unsupported {
+      background: var(--unsupported-bg);
+      color: var(--unsupported-text);
+    }
+
+    .history-status-label.uncertain {
+      background: var(--uncertain-bg);
+      color: var(--uncertain-text);
+    }
+
+    /* Reference Filter & Table */
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .filter-pill {
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .filter-pill:hover {
+      border-color: var(--teal-600);
+      color: var(--teal-900);
+    }
+
+    .filter-pill[aria-pressed="true"] {
+      background: var(--teal-700);
+      border-color: var(--teal-700);
+      color: #ffffff;
+    }
+
+    .ref-scroll {
+      max-height: 410px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+
+    .ref-table th,
+    .ref-table td {
+      padding: 9px 11px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .ref-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .ref-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      z-index: 1;
+    }
+
+    .ref-try-btn {
+      display: inline-block;
+      margin: 0 4px 4px 0;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--teal-800);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .ref-try-btn:hover {
+      background: var(--teal-50);
+      border-color: var(--teal-600);
+    }
+
+    .ref-status-tag {
+      display: inline-block;
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+
+    .ref-status-tag.supported {
+      background: var(--supported-bg);
+      color: var(--supported-text);
+    }
+
+    .ref-status-tag.unsupported {
+      background: var(--unsupported-bg);
+      color: var(--unsupported-text);
+    }
+
+    .ref-status-tag.uncertain {
+      background: var(--uncertain-bg);
+      color: var(--uncertain-text);
+    }
+
+    /* Footer */
+    .app-footer {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .app-footer a {
+      color: var(--teal-700);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .app-footer a:hover {
+      color: var(--teal-900);
+    }
+
+    /* Copy toast inside button */
+    .btn-copy.is-copied {
+      background: var(--supported-bg);
+      border-color: var(--supported-border);
+      color: var(--supported-text);
+    }
+
+    /* Subtle animation */
+    @keyframes slideFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 860px) {
+      .secondary-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .result-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-shell {
+        padding: 18px 14px 40px;
+      }
+
+      .tester-card,
+      .panel-card {
+        padding: 18px 16px;
+      }
+
+      .result-header,
+      .result-body {
+        padding: 16px;
+      }
+
+      .tester-controls {
+        flex-direction: column;
+      }
+
+      .btn-group {
+        width: 100%;
+      }
+
+      .btn-group .btn-primary {
+        flex: 1 1 auto;
+      }
+
+      .result-header-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
+
+    /* Respect reduced motion preferences */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* Print friendliness */
+    @media print {
+      body {
+        background: #ffffff;
+      }
+      .examples-section,
+      .btn-group,
+      .filter-pills,
+      .offline-badge {
+        display: none;
+      }
+      .card {
+        box-shadow: none;
+        border-color: #cbd5e1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#file-input" class="skip-link">Skip to file name tester</a>
+
+  <div class="page-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <!-- Minimal DNA/wave emblem -->
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 15c6.667-6 13.333 0 20-6" />
+              <path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993" />
+              <path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993" />
+              <path d="M17 6l-2.5-2.5" />
+              <path d="M14 8l-1-1" />
+              <path d="M7 18l2.5 2.5" />
+              <path d="M3.5 14.5l.5.5" />
+              <path d="M20 9l.5.5" />
+              <path d="M6.5 12.5l1 1" />
+              <path d="M16.5 10.5l1 1" />
+              <path d="M10 16l1.5 1.5" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">BioLab.run</span>
+            <span class="brand-sub">File Explorer Reference Tool</span>
+          </div>
+        </div>
+
+        <div class="offline-badge" title="Runs completely in your browser with no internet required">
+          <span class="offline-dot" aria-hidden="true"></span>
+          <span>Offline Ready · Docs-Backed</span>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <h1>Which Viewer Will Open?</h1>
+        <p>
+          Enter a file name to predict which viewer opens it in the BioLab workspace, see required companion indexes and documented limits, and avoid guessing unsupported formats.
+        </p>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Interactive Tester Card -->
+      <section class="card tester-card" aria-labelledby="tester-heading">
+        <h2 id="tester-heading" class="sr-only">Test a file name</h2>
+
+        <form id="analyzer-form" novalidate>
+          <label for="file-input" class="input-label">
+            <span>File name or path</span>
+            <span class="input-hint">Press <kbd>Enter</kbd> to analyze · Case-insensitive</span>
+          </label>
+
+          <div class="tester-controls">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <circle cx="11" cy="14" r="2.5" />
+                  <path d="M13 16l2 2" />
+                </svg>
+              </span>
+
+              <input
+                id="file-input"
+                name="filename"
+                type="text"
+                class="file-input"
+                placeholder="e.g., sample.vcf.gz, tumor.bam, results.tsv, archive.tar.xz"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                aria-describedby="input-help error-banner"
+                aria-invalid="false"
+              />
+
+              <button
+                type="button"
+                id="inline-clear-btn"
+                class="input-clear-x"
+                aria-label="Clear file name input"
+                hidden
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="btn-group">
+              <button type="submit" id="analyze-btn" class="btn btn-primary">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <span>Analyze File</span>
+              </button>
+              <button type="button" id="reset-btn" class="btn btn-secondary">
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+
+          <p id="input-help" class="sr-only">
+            Supports compound extensions such as .vcf.gz, .g.vcf.gz, and .tar.gz, Picard and GATK *_metrics files, and Nextflow .command.* files.
+          </p>
+
+          <div id="error-banner" class="error-banner" role="alert" aria-live="assertive" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span id="error-text"></span>
+          </div>
+        </form>
+
+        <!-- Clickable Example Files -->
+        <div class="examples-section" aria-label="Example file names">
+          <div class="examples-header">
+            <span class="examples-title">Try an example</span>
+            <div class="examples-legend" aria-hidden="true">
+              <span class="legend-item"><span class="legend-dot dot-supported"></span>Supported</span>
+              <span class="legend-item"><span class="legend-dot dot-unsupported"></span>Not listed yet</span>
+              <span class="legend-item"><span class="legend-dot dot-uncertain"></span>Uncertain / Unspecified</span>
+            </div>
+          </div>
+          <div id="examples-list" class="examples-list"></div>
+        </div>
+      </section>
+
+      <!-- Prediction Result Card -->
+      <section class="result-wrapper" aria-labelledby="result-region-heading" aria-live="polite" aria-atomic="true">
+        <h2 id="result-region-heading" class="sr-only">Prediction result</h2>
+        <div id="result-container" class="card result-card">
+          <div class="result-empty">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="9" y1="15" x2="15" y2="15" />
+                <line x1="9" y1="11" x2="12" y2="11" />
+              </svg>
+            </div>
+            <h2>Ready to check a file name</h2>
+            <p>
+              Type a filename above or pick any example chip to inspect its predicted BioLab.run viewer, category, companion index requirements, and documentation source.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Secondary Grid: History + Format Reference -->
+      <div class="secondary-grid">
+        <!-- Recent History -->
+        <section class="card panel-card" aria-labelledby="history-heading">
+          <div class="panel-header">
+            <h2 id="history-heading">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15 14" />
+              </svg>
+              <span>Recent History</span>
+              <span id="history-count" class="count-pill">0</span>
+            </h2>
+            <button type="button" id="clear-history-btn" class="btn btn-secondary btn-compact" hidden>
+              Clear history
+            </button>
+          </div>
+
+          <div id="history-body">
+            <p class="history-empty">No files tested yet. Analyzed files appear here for quick re-testing.</p>
+          </div>
+        </section>
+
+        <!-- Documented Formats Reference -->
+        <section class="card panel-card" aria-labelledby="reference-heading">
+          <div class="panel-header">
+            <h2 id="reference-heading">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
+              <span>Documented Formats</span>
+              <span id="ref-count" class="count-pill">0</span>
+            </h2>
+          </div>
+
+          <div class="filter-pills" role="group" aria-label="Filter documented formats by status">
+            <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="filter-pill" data-filter="supported" aria-pressed="false">Supported</button>
+            <button type="button" class="filter-pill" data-filter="uncertain" aria-pressed="false">Uncertain</button>
+            <button type="button" class="filter-pill" data-filter="unsupported" aria-pressed="false">Not listed yet</button>
+          </div>
+
+          <div class="ref-scroll">
+            <table class="ref-table">
+              <caption class="sr-only">BioLab.run file explorer viewers and formats from official documentation</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Pattern (click to test)</th>
+                  <th scope="col">Opens as</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="ref-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <span>
+        Based strictly on official
+        <a href="https://docs.biolab.run/workspaces/file-explorer/" target="_blank" rel="noopener noreferrer">BioLab.run File Explorer &amp; Viewers documentation</a>.
+      </span>
+      <span>Runs 100% locally in your browser · No files or names are uploaded.</span>
+    </footer>
+  </div>
+
+  <!-- Screen-reader announcement for non-result actions (copy, clear, reset) -->
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+         Official Documentation Source
+         https://docs.biolab.run/workspaces/file-explorer/
+         Every rule below mirrors verified wording from the official docs.
+         Unlisted extensions return "Not specified in documentation".
+         ===================================================================== */
+      const DOC_URL = "https://docs.biolab.run/workspaces/file-explorer/";
+      const HISTORY_KEY = "biolab_viewer_tester_history_v1";
+      const MAX_HISTORY = 10;
+
+      /* Inline SVG icons by category (no external icon library needed) */
+      const ICONS = {
+        table: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/><line x1="15" y1="10" x2="15" y2="20"/></svg>',
+        text: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>',
+        variant: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+        alignment: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="11" x2="14" y2="11"/><line x1="10" y1="16" x2="20" y2="16"/><line x1="4" y1="20" x2="12" y2="20"/></svg>',
+        reads: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c4-12 12-12 16 0"/><path d="M4 10c4 8 12 8 16 0"/><circle cx="12" cy="14" r="1.5"/></svg>',
+        region: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="13" width="4" height="7" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="10" width="4" height="10" rx="1"/></svg>',
+        reference: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18"/><path d="M18 3v18"/><path d="M6 7h12"/><path d="M6 12h12"/><path d="M6 17h12"/></svg>',
+        index: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+        metrics: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="3" y1="20" x2="21" y2="20"/></svg>',
+        report: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><circle cx="7" cy="6.5" r="0.8"/><circle cx="10" cy="6.5" r="0.8"/></svg>',
+        array: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+        archive: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><line x1="10" y1="14" x2="14" y2="14"/></svg>',
+        pipeline: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+        unsupported: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>',
+        unknown: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+      };
+
+      /* Quick example chips shown under the input */
+      const EXAMPLES = [
+        { name: "patient.01.vcf.gz", status: "supported" },
+        { name: "tumor.BAM", status: "supported" },
+        { name: "reads_R1.fastq.gz", status: "supported" },
+        { name: "targets.bed", status: "supported" },
+        { name: "counts.tsv", status: "supported" },
+        { name: "variants.parquet", status: "supported" },
+        { name: "sample.alignment_summary_metrics", status: "supported" },
+        { name: ".command.sh", status: "supported" },
+        { name: "run_output.tar.gz", status: "supported" },
+        { name: "backup.tar.xz", status: "unsupported" },
+        { name: "notes.txt", status: "uncertain" },
+        { name: "README", status: "uncertain" },
+        { name: "plot.png", status: "uncertain" }
+      ];
+
+      /* =====================================================================
+         Documented Viewer Rules
+         Ordered strictly from most specific (prefix / compound / suffix)
+         to single extension so multi-dot filenames resolve accurately.
+         ===================================================================== */
+      const RULES = [
+        // --- 1. Nextflow .command.* prefix pattern ---
+        {
+          id: "nextflow-command",
+          type: "prefix",
+          patterns: [".command."],
+          status: "supported",
+          category: "Pipeline files and logs",
+          icon: "pipeline",
+          viewer: "Text or a table",
+          tabs: [{ label: "Text", primary: false }, { label: "Table", primary: false }],
+          explanation: "Matches the documented Nextflow .command.* filename pattern.",
+          notes: [
+            "The documentation states MSIsensor2 .score and Nextflow .command.* files open as text or a table, without specifying which one opens first."
+          ],
+          quote: "MSIsensor2 .score, Nextflow .command.* files — Text or a table.",
+          section: "Viewers",
+          refPattern: ".command.*"
+        },
+
+        // --- 2. Compound Unsupported Archives (must precede generic rules) ---
+        {
+          id: "unsupported-tar-archive",
+          type: "suffix",
+          patterns: [".tar.bz2", ".tar.xz"],
+          status: "unsupported",
+          category: "Archives",
+          icon: "unsupported",
+          viewer: "Download only (not listed yet)",
+          tabs: [{ label: "Download", primary: true }],
+          explanation: "This compressed tar archive format is explicitly listed as not supported for in-portal archive listing yet.",
+          notes: [
+            "BioLab.run cannot list contents inside this archive in the explorer yet; use Download to open it locally."
+          ],
+          quote: ".tar.bz2, .tar.xz, .7z and .rar are not listed yet: download them to open them.",
+          section: "Archives",
+          refPattern: ".tar.bz2, .tar.xz"
+        },
+
+        // --- 3. Compound Supported Archives ---
+        {
+          id: "tar-stream-archive",
+          type: "suffix",
+          patterns: [".tar.gz", ".tar.zst"],
+          status: "supported",
+          category: "Archives",
+          icon: "archive",
+          viewer: "Contents (searchable tree)",
+          tabs: [{ label: "Contents", primary: true }],
+          explanation: "Recognized as a supported compressed tar archive. Opens on a searchable file tree without unpacking into your bucket.",
+          notes: [
+            "These archives have no table of contents: BioLab.run reads from the start and stops after 20 seconds or 4 GB unpacked.",
+            "Larger archives are listed in part (and the page says so); download the archive to see the rest.",
+            "Opening a file near the end takes about as long as listing did. Individual files can be downloaded up to 256 MB.",
+            "Symlinks and paths containing ../ are listed but not followed or opened."
+          ],
+          quote: ".tar.gz, .tgz and .tar.zst have no table of contents. To list one, BioLab.run reads it from the start, and stops after 20 seconds or 4 GB unpacked.",
+          section: "Archives",
+          refPattern: ".tar.gz, .tar.zst"
+        },
+
+        // --- 4. Compound Genomic Formats ---
+        {
+          id: "gvcf-gz",
+          type: "suffix",
+          patterns: [".g.vcf.gz", ".gvcf.gz"],
+          status: "supported",
+          category: "Variants",
+          icon: "variant",
+          viewer: "Table & Summary (with .tbi: By region & Genome browser)",
+          tabs: [
+            { label: "Table", primary: true },
+            { label: "Summary", primary: false },
+            { label: "By region (needs .tbi)", primary: false },
+            { label: "Genome browser (needs .tbi)", primary: false }
+          ],
+          explanation: "Matches the documented compressed gVCF compound extension.",
+          notes: [
+            "Requires a companion .tbi index beside the file (made with tabix) for By region (up to 5,000 overlapping rows) and the IGV Genome browser (against hg38).",
+            "Summary counts whole up to 48 MB in your browser; for larger files, only the first 8 MB is counted. Every record is counted regardless of FILTER."
+          ],
+          quote: ".gvcf.gz and .g.vcf.gz — A table, Summary, and with its .tbi By region and the genome browser.",
+          section: "Viewers",
+          refPattern: ".gvcf.gz, .g.vcf.gz"
+        },
+        {
+          id: "vcf-gz",
+          type: "suffix",
+          patterns: [".vcf.gz"],
+          status: "supported",
+          category: "Variants",
+          icon: "variant",
+          viewer: "Table, Summary, By region & Genome browser",
+          tabs: [
+            { label: "Table", primary: true },
+            { label: "Summary", primary: false },
+            { label: "By region (needs .tbi)", primary: false },
+            { label: "Genome browser (IGV)", primary: false }
+          ],
+          explanation: "Matches the documented compressed VCF compound extension.",
+          notes: [
+            "By region is available because the file is compressed; it shows up to 5,000 overlapping rows and requires a .tbi index beside the file (made with tabix).",
+            "The Genome browser section also specifies a companion .tbi index to open .vcf.gz in IGV against hg38.",
+            "Summary counts whole up to 48 MB in your browser; larger files count only the first 8 MB. Every record is counted regardless of FILTER."
+          ],
+          quote: ".vcf, .vcf.gz — A table, with Summary and the genome browser beside it, and By region when it is compressed.",
+          section: "Viewers",
+          refPattern: ".vcf.gz"
+        },
+        {
+          id: "bed-gz",
+          type: "suffix",
+          patterns: [".bed.gz"],
+          status: "supported",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Regions (with Table, Text & Genome browser)",
+          tabs: [
+            { label: "Regions", primary: true },
+            { label: "Table", primary: false },
+            { label: "Text", primary: false },
+            { label: "Genome browser (IGV)", primary: false }
+          ],
+          explanation: "Matches the documented compressed BED compound extension. Opens on BEDbase-style Regions analytics computed in your browser.",
+          notes: [
+            "A compressed BED file is read whole up to 48 MB compressed; larger files are described from their beginning and the page says so.",
+            "Genome browser section states .bed.gz opens in IGV with its .tbi index (and BED files section notes regions open as a track whether or not the file has an index).",
+            "Includes metrics, chromosome plots, histograms, gene enrichment/GC content/Atlas (hg38 only), search, and Compare."
+          ],
+          quote: ".bed, .bed.gz, bedGraph and peak files — Regions: metrics, plots and a search of the regions, with the table, text and the genome browser beside them.",
+          section: "Viewers / BED files",
+          refPattern: ".bed.gz"
+        },
+        {
+          id: "bedgraph-gz",
+          type: "suffix",
+          patterns: [".bedgraph.gz"],
+          status: "supported",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Genome browser (IGV, needs .tbi) / Regions",
+          tabs: [
+            { label: "Genome browser (needs .tbi)", primary: false },
+            { label: "Regions", primary: false }
+          ],
+          explanation: "Explicitly listed in the Genome browser section as a compressed track requiring a .tbi index to open in IGV.",
+          notes: [
+            "Requires its companion .tbi index beside the file to open in IGV on the Genome browser tab against the hg38 reference.",
+            "The Viewers table notes bedGraph files open on Regions, with Table, Text, and Genome browser beside them."
+          ],
+          quote: "a .vcf.gz, .gvcf.gz, .bed.gz, .bedgraph.gz or .gtf.gz with its .tbi ... open in IGV on the Genome browser tab, against the hg38 reference.",
+          section: "Genome browser",
+          refPattern: ".bedgraph.gz"
+        },
+        {
+          id: "gtf-gz",
+          type: "suffix",
+          patterns: [".gtf.gz"],
+          status: "supported",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Genome browser (IGV, needs .tbi)",
+          tabs: [{ label: "Genome browser (needs .tbi)", primary: true }],
+          explanation: "Listed in the Genome browser section (not in the main Viewers summary table) for IGV viewing when indexed.",
+          notes: [
+            "Requires its companion .tbi index beside the file to open in IGV on the Genome browser tab against the hg38 reference.",
+            "Only the Genome browser behavior is documented for .gtf.gz; no separate table or summary viewer is listed."
+          ],
+          quote: "a .vcf.gz, .gvcf.gz, .bed.gz, .bedgraph.gz or .gtf.gz with its .tbi ... open in IGV on the Genome browser tab, against the hg38 reference.",
+          section: "Genome browser",
+          refPattern: ".gtf.gz"
+        },
+        {
+          id: "fastq-gz",
+          type: "suffix",
+          patterns: [".fastq.gz"],
+          status: "supported",
+          category: "Reads (FASTQ)",
+          icon: "reads",
+          viewer: "Reads summary first, with Text beside it",
+          tabs: [
+            { label: "Reads", primary: true },
+            { label: "Text", primary: false }
+          ],
+          explanation: "Matches the documented compressed FASTQ compound extension.",
+          notes: [
+            "Reads up to the first 200,000 reads from the first 1 MB: read lengths, mean quality along the read, Q30, GC, N, and common adapter share.",
+            "For R1 or R2 files, checks that the mate file beside it starts with the same read names in the same order.",
+            "Treat it as a first look, not a full QC report."
+          ],
+          quote: ".fastq, .fq, .fastq.gz — Reads first: a summary of the first reads, with Text beside it.",
+          section: "Viewers / Summaries",
+          refPattern: ".fastq.gz"
+        },
+        {
+          id: "fq-gz-uncertain",
+          type: "suffix",
+          patterns: [".fq.gz"],
+          status: "uncertain",
+          category: "Not specified in docs",
+          icon: "unknown",
+          viewer: "Not specified in documentation",
+          tabs: [],
+          explanation: "The documentation explicitly lists .fastq, .fq, and .fastq.gz, but does NOT explicitly list .fq.gz.",
+          notes: [
+            "Do not assume .fq.gz matches the FASTQ viewer until confirmed in BioLab.run documentation or tested in the workspace."
+          ],
+          quote: ".fastq, .fq, .fastq.gz — Reads first: a summary of the first reads, with Text beside it.",
+          section: "Viewers",
+          refPattern: ".fq.gz"
+        },
+        {
+          id: "fasta-gz",
+          type: "suffix",
+          patterns: [".fa.gz", ".fasta.gz", ".fna.gz"],
+          status: "supported",
+          category: "References",
+          icon: "reference",
+          viewer: "Text, and By region (with .fai & .gzi)",
+          tabs: [
+            { label: "Text", primary: true },
+            { label: "By region (needs .fai + .gzi)", primary: false }
+          ],
+          explanation: "Matches the documented FASTA extensions (.fa, .fasta, .fna), which are supported compressed or uncompressed.",
+          notes: [
+            "For By region on compressed FASTA, both a .fai index and a .gzi index must be beside the file (samtools faidx makes them).",
+            "By region fetches up to 100,000 bases with GC share, reverse complement toggle, and a copy button."
+          ],
+          quote: ".fa, .fasta, .fna, compressed or not — Text, and By region with its .fai.",
+          section: "Viewers / By region",
+          refPattern: ".fa.gz, .fasta.gz, .fna.gz"
+        },
+        {
+          id: "gvcf-plain-uncertain",
+          type: "suffix",
+          patterns: [".g.vcf", ".gvcf"],
+          status: "uncertain",
+          category: "Variants",
+          icon: "unknown",
+          viewer: "Not specified in documentation (Summary mentions plain .gvcf)",
+          tabs: [{ label: "Summary (mentioned)", primary: false }],
+          explanation: "The main Viewers table lists only .gvcf.gz and .g.vcf.gz, whereas the Summaries section mentions plain or compressed .gvcf.",
+          notes: [
+            "Because the documentation does not clearly list plain .gvcf / .g.vcf in the main Viewers table, full viewer behavior is uncertain."
+          ],
+          quote: "Summary (.vcf, .gvcf, plain or compressed): the number of variants, SNVs, insertions and deletions, Ti/Tv, variants by chromosome, quality, FILTER...",
+          section: "Summaries",
+          refPattern: ".gvcf, .g.vcf"
+        },
+
+        // --- 5. Picard & GATK *_metrics suffix pattern ---
+        {
+          id: "picard-metrics",
+          type: "suffix",
+          patterns: ["_metrics"],
+          status: "supported",
+          category: "Metrics",
+          icon: "metrics",
+          viewer: "Metrics first, with Text beside it",
+          tabs: [
+            { label: "Metrics", primary: true },
+            { label: "Text", primary: false }
+          ],
+          explanation: "Matches the documented Picard and GATK *_metrics suffix pattern (works with or without a preceding dot).",
+          notes: [
+            "Each metrics section is shown as a table (single-row sections pivot to Metric and Value).",
+            "Each histogram is drawn as a chart with its table underneath."
+          ],
+          quote: "Picard and GATK *_metrics — Metrics first: each section a table, a histogram drawn as a chart, with Text beside it.",
+          section: "Viewers / Summaries",
+          refPattern: "*_metrics"
+        },
+
+        // --- 6. Single Extensions ---
+        {
+          id: "tables-csv-tsv",
+          type: "suffix",
+          patterns: [".tsv", ".csv"],
+          status: "supported",
+          category: "Tables and data",
+          icon: "table",
+          viewer: "Plain table first, then Sheet or Text",
+          tabs: [
+            { label: "Table", primary: true },
+            { label: "Sheet", primary: false },
+            { label: "Text", primary: false }
+          ],
+          explanation: "Recognized as a documented tabular data format.",
+          notes: [
+            "A table that a spreadsheet cannot hold (for example, a cell longer than 40,000 characters or a row wider than 16,384 columns) opens as Table and Text only; the page says why."
+          ],
+          quote: ".tsv, .csv, .txt tables — A plain table first; switch to Sheet for a spreadsheet view, or Text for the raw file.",
+          section: "Viewers",
+          refPattern: ".tsv, .csv"
+        },
+        {
+          id: "txt-ambiguous",
+          type: "suffix",
+          patterns: [".txt"],
+          status: "uncertain",
+          category: "Tables and data / Text",
+          icon: "text",
+          viewer: "Table → Sheet / Text, OR Text with line numbers",
+          tabs: [
+            { label: "Table / Sheet (if tabular)", primary: false },
+            { label: "Text (raw / line numbers)", primary: false }
+          ],
+          explanation: "The documentation splits .txt files based on content: tabular .txt opens as a table first, while non-tabular text falls under \"other text\". The filename alone cannot determine which one applies.",
+          notes: [
+            "If parsed as a table, spreadsheet limits apply (cells > 40,000 characters or rows > 16,384 columns open as Table and Text only)."
+          ],
+          quote: ".tsv, .csv, .txt tables — A plain table first; switch to Sheet for a spreadsheet view, or Text for the raw file. | .json, .log, .md, other text — Text, with line numbers.",
+          section: "Viewers",
+          refPattern: ".txt"
+        },
+        {
+          id: "xlsx",
+          type: "suffix",
+          patterns: [".xlsx"],
+          status: "supported",
+          category: "Tables and data",
+          icon: "table",
+          viewer: "Plain table first, then Sheet or Workbook",
+          tabs: [
+            { label: "Table", primary: true },
+            { label: "Sheet", primary: false },
+            { label: "Workbook", primary: false }
+          ],
+          explanation: "Matches the documented Excel workbook extension (.xlsx).",
+          notes: [
+            "Spreadsheet limits noted in documentation: cells longer than 40,000 characters or rows wider than 16,384 columns fall back to Table and Text only."
+          ],
+          quote: ".xlsx workbooks — A plain table first, then Sheet or Workbook.",
+          section: "Viewers",
+          refPattern: ".xlsx"
+        },
+        {
+          id: "text-formats",
+          type: "suffix",
+          patterns: [".json", ".log", ".md"],
+          status: "supported",
+          category: "Pipeline files and logs / Text",
+          icon: "text",
+          viewer: "Text, with line numbers",
+          tabs: [{ label: "Text (line numbers)", primary: true }],
+          explanation: "Explicitly listed as a text file opened with line numbers in the BioLab file explorer.",
+          notes: [
+            "Note: documentation also says \"other text\" opens as text with line numbers, without listing every extension."
+          ],
+          quote: ".json, .log, .md, other text — Text, with line numbers.",
+          section: "Viewers",
+          refPattern: ".json, .log, .md"
+        },
+        {
+          id: "vcf-plain",
+          type: "suffix",
+          patterns: [".vcf"],
+          status: "supported",
+          category: "Variants",
+          icon: "variant",
+          viewer: "Table, Summary & Genome browser (no By region)",
+          tabs: [
+            { label: "Table", primary: true },
+            { label: "Summary", primary: false },
+            { label: "Genome browser*", primary: false }
+          ],
+          explanation: "Matches the documented uncompressed VCF extension. By region is only available when compressed (.vcf.gz).",
+          notes: [
+            "*Documentation discrepancy: the Viewers table says .vcf and .vcf.gz include the genome browser, whereas the Genome browser section lists only .vcf.gz (with .tbi) for IGV.",
+            "Summary counts whole up to 48 MB in your browser; larger files count only the first 8 MB. Every record is counted regardless of FILTER."
+          ],
+          quote: ".vcf, .vcf.gz — A table, with Summary and the genome browser beside it, and By region when it is compressed.",
+          section: "Viewers / Genome browser",
+          refPattern: ".vcf"
+        },
+        {
+          id: "bam-cram",
+          type: "suffix",
+          patterns: [".bam", ".cram"],
+          status: "supported",
+          category: "Alignments",
+          icon: "alignment",
+          viewer: "Header first, then Genome browser (IGV)",
+          tabs: [
+            { label: "Header", primary: true },
+            { label: "Genome browser (needs index)", primary: false }
+          ],
+          explanation: "Matches the documented alignment format. Opens on its Header summary instead of reading the alignments.",
+          notes: [
+            "Header reads only the first 1 MB (or 8 MB when the header is long) without reading any reads. Reference build is named from chr1 length (GRCh38 or GRCh37).",
+            "Needs its companion index beside it (.bai for .bam, .crai for .cram) to open in IGV against hg38. Reads draw only when the window is ~30 kb or narrower.",
+            "A CRAM whose header is compressed with something other than gzip says so; open it in the genome browser instead."
+          ],
+          quote: ".bam, .cram — Header first: sample, read groups, reference build, the programs that made it and the contigs. Genome browser opens IGV when the index is beside it.",
+          section: "Viewers / Summaries",
+          refPattern: ".bam, .cram"
+        },
+        {
+          id: "fastq-plain",
+          type: "suffix",
+          patterns: [".fastq", ".fq"],
+          status: "supported",
+          category: "Reads (FASTQ)",
+          icon: "reads",
+          viewer: "Reads summary first, with Text beside it",
+          tabs: [
+            { label: "Reads", primary: true },
+            { label: "Text", primary: false }
+          ],
+          explanation: "Matches the documented FASTQ read format.",
+          notes: [
+            "Summarizes up to 200,000 reads from the first 1 MB: read lengths, mean quality, Q30, GC, N, and common adapters.",
+            "For R1 or R2 files, checks mate read names in order. Treat it as a first look, not a full QC report."
+          ],
+          quote: ".fastq, .fq, .fastq.gz — Reads first: a summary of the first reads, with Text beside it.",
+          section: "Viewers / Summaries",
+          refPattern: ".fastq, .fq"
+        },
+        {
+          id: "html",
+          type: "suffix",
+          patterns: [".html"],
+          status: "supported",
+          category: "Reports and pictures",
+          icon: "report",
+          viewer: "Quick preview, or Open in new tab",
+          tabs: [
+            { label: "Quick preview", primary: true },
+            { label: "Open in new tab", primary: false }
+          ],
+          explanation: "Matches the documented HTML report format.",
+          notes: [
+            "Use Open in new tab to view the full report outside the inline quick preview."
+          ],
+          quote: ".html reports — A quick preview, or Open in new tab for the full report.",
+          section: "Viewers",
+          refPattern: ".html"
+        },
+        {
+          id: "bed-plain",
+          type: "suffix",
+          patterns: [".bed"],
+          status: "supported",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Regions (with Table, Text & Genome browser)",
+          tabs: [
+            { label: "Regions", primary: true },
+            { label: "Table", primary: false },
+            { label: "Text", primary: false },
+            { label: "Genome browser (IGV)", primary: false }
+          ],
+          explanation: "Matches the documented BED format. Opens on BEDbase-style Regions analytics computed entirely in your browser.",
+          notes: [
+            "A plain BED file is read whole up to 48 MB; larger files are described from their beginning and the page says so.",
+            "Regions open as an IGV track with numeric columns as bars, whether or not the file has an index."
+          ],
+          quote: ".bed, .bed.gz, bedGraph and peak files — Regions: metrics, plots and a search of the regions, with the table, text and the genome browser beside them.",
+          section: "Viewers / BED files",
+          refPattern: ".bed"
+        },
+        {
+          id: "bedgraph-plain",
+          type: "suffix",
+          patterns: [".bedgraph"],
+          status: "supported",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Regions, with Table, Text & Genome browser (IGV)",
+          tabs: [
+            { label: "Regions", primary: true },
+            { label: "Table", primary: false },
+            { label: "Text", primary: false },
+            { label: "Genome browser (≤ 20 MB)", primary: false }
+          ],
+          explanation: "Explicitly named as bedGraph in the Viewers, BED files, and Genome browser sections.",
+          notes: [
+            "Genome browser section specifies plain bedGraph opens in IGV up to 20 MB against hg38.",
+            "BED files section describes Regions analytics computed locally in your browser."
+          ],
+          quote: "a .seg, .bedpe, .maf, bedGraph or wig file up to 20 MB open in IGV on the Genome browser tab, against the hg38 reference.",
+          section: "Viewers / Genome browser",
+          refPattern: ".bedgraph"
+        },
+        {
+          id: "wig",
+          type: "suffix",
+          patterns: [".wig"],
+          status: "supported",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Genome browser (IGV, up to 20 MB)",
+          tabs: [{ label: "Genome browser (≤ 20 MB)", primary: true }],
+          explanation: "Explicitly listed in the Genome browser section (not in the main Viewers table).",
+          notes: [
+            "Opens in IGV on the Genome browser tab against the hg38 reference when the file is up to 20 MB."
+          ],
+          quote: "a .seg, .bedpe, .maf, bedGraph or wig file up to 20 MB open in IGV on the Genome browser tab, against the hg38 reference.",
+          section: "Genome browser",
+          refPattern: ".wig"
+        },
+        {
+          id: "fasta-plain",
+          type: "suffix",
+          patterns: [".fa", ".fasta", ".fna"],
+          status: "supported",
+          category: "References",
+          icon: "reference",
+          viewer: "Text, and By region (with .fai)",
+          tabs: [
+            { label: "Text", primary: true },
+            { label: "By region (needs .fai)", primary: false }
+          ],
+          explanation: "Matches the documented uncompressed FASTA reference extensions.",
+          notes: [
+            "By region requires a companion .fai index beside the file (made with samtools faidx) and fetches up to 100,000 bases with GC share and reverse complement."
+          ],
+          quote: ".fa, .fasta, .fna, compressed or not — Text, and By region with its .fai.",
+          section: "Viewers / By region",
+          refPattern: ".fa, .fasta, .fna"
+        },
+        {
+          id: "parquet",
+          type: "suffix",
+          patterns: [".parquet"],
+          status: "supported",
+          category: "Tables and data",
+          icon: "table",
+          viewer: "Rows (1,000 at a time)",
+          tabs: [{ label: "Rows", primary: true }],
+          explanation: "Matches the documented Apache Parquet format.",
+          notes: [
+            "Displays 1,000 rows at a time, along with column names and their data types."
+          ],
+          quote: ".parquet — Rows, 1,000 at a time, with the columns and their types.",
+          section: "Viewers",
+          refPattern: ".parquet"
+        },
+        {
+          id: "numpy",
+          type: "suffix",
+          patterns: [".npy", ".npz"],
+          status: "supported",
+          category: "Tables and data",
+          icon: "array",
+          viewer: "Arrays (shape, type & first values)",
+          tabs: [{ label: "Arrays", primary: true }],
+          explanation: "Matches the documented NumPy array format.",
+          notes: [
+            "Shows the shape, data type, and first values of each array."
+          ],
+          quote: ".npy, .npz — Arrays: the shape, type and first values of each.",
+          section: "Viewers",
+          refPattern: ".npy, .npz"
+        },
+        {
+          id: "self-indexed-tracks",
+          type: "suffix",
+          patterns: [".bw", ".bb", ".tdf"],
+          status: "supported",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Details first, then Genome browser (IGV)",
+          tabs: [
+            { label: "Details", primary: true },
+            { label: "Genome browser (IGV)", primary: false }
+          ],
+          explanation: "Matches the documented self-indexed genomic track formats (bigWig, bigBed, TDF).",
+          notes: [
+            "No companion index file is needed—these formats carry their own index.",
+            "Opens in IGV against the hg38 reference."
+          ],
+          quote: "bigWig (.bw), bigBed (.bb), .tdf — Their details first, then the genome browser. They carry their own index.",
+          section: "Viewers",
+          refPattern: ".bw, .bb, .tdf"
+        },
+        {
+          id: "seg-bedpe",
+          type: "suffix",
+          patterns: [".seg", ".bedpe"],
+          status: "supported",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Table and Genome browser (IGV)",
+          tabs: [
+            { label: "Table", primary: true },
+            { label: "Genome browser (≤ 20 MB)", primary: false }
+          ],
+          explanation: "Matches the documented whole-file genomic interval/breakpoint format.",
+          notes: [
+            "These files are read whole, up to 20 MB. Opens in IGV against the hg38 reference."
+          ],
+          quote: ".seg, .bedpe, .maf — A table, and the genome browser. These files are read whole, up to 20 MB.",
+          section: "Viewers",
+          refPattern: ".seg, .bedpe"
+        },
+        {
+          id: "maf",
+          type: "suffix",
+          patterns: [".maf"],
+          status: "supported",
+          category: "Variants",
+          icon: "variant",
+          viewer: "Table, Summary & Genome browser (IGV)",
+          tabs: [
+            { label: "Table", primary: true },
+            { label: "Summary", primary: false },
+            { label: "Genome browser (≤ 20 MB)", primary: false }
+          ],
+          explanation: "Matches the documented Mutation Annotation Format (.maf).",
+          notes: [
+            "Viewers table notes .maf files are read whole up to 20 MB for the table and genome browser.",
+            "Summaries section notes a MAF up to 48 MB is counted whole in your browser; for larger files only the first 8 MB is counted.",
+            "Summary reports mutations by classification and gene, protein-changing counts, and tumour allele fraction when read counts exist."
+          ],
+          quote: ".seg, .bedpe, .maf — A table, and the genome browser. These files are read whole, up to 20 MB. A .maf also has a Summary.",
+          section: "Viewers / Summaries",
+          refPattern: ".maf"
+        },
+        {
+          id: "indexes",
+          type: "suffix",
+          patterns: [".bai", ".crai", ".tbi", ".fai"],
+          status: "supported",
+          category: "Indexes",
+          icon: "index",
+          viewer: "Indexed file name & link to open it",
+          tabs: [{ label: "Linked file", primary: true }],
+          explanation: "Matches the documented genomic index extensions.",
+          notes: [
+            "Displays the name of the data file it indexes, with a link that opens that file directly."
+          ],
+          quote: ".bai, .crai, .tbi, .fai and other indexes — The name of the file each one indexes, with a link that opens it.",
+          section: "Viewers",
+          refPattern: ".bai, .crai, .tbi, .fai"
+        },
+        {
+          id: "gzi",
+          type: "suffix",
+          patterns: [".gzi"],
+          status: "uncertain",
+          category: "Indexes",
+          icon: "index",
+          viewer: "Likely indexed file link (not named in Viewers table)",
+          tabs: [{ label: "Companion index", primary: false }],
+          explanation: "Referenced in the By region section as required alongside .fai for compressed FASTA, but not explicitly named in the Viewers table (which says \"and other indexes\").",
+          notes: [
+            "Created by samtools faidx alongside .fai for compressed FASTA files."
+          ],
+          quote: "It needs the .fai beside the file, and the .gzi too when the file is compressed. | .bai, .crai, .tbi, .fai and other indexes — The name of the file each one indexes, with a link that opens it.",
+          section: "By region / Viewers",
+          refPattern: ".gzi"
+        },
+        {
+          id: "score",
+          type: "suffix",
+          patterns: [".score"],
+          status: "supported",
+          category: "Metrics",
+          icon: "metrics",
+          viewer: "Text or a table",
+          tabs: [{ label: "Text", primary: false }, { label: "Table", primary: false }],
+          explanation: "Matches the documented MSIsensor2 .score file extension.",
+          notes: [
+            "The documentation specifies MSIsensor2 .score files open as text or a table, without specifying the default tab."
+          ],
+          quote: "MSIsensor2 .score, Nextflow .command.* files — Text or a table.",
+          section: "Viewers",
+          refPattern: ".score"
+        },
+        {
+          id: "zip-archive",
+          type: "suffix",
+          patterns: [".zip"],
+          status: "supported",
+          category: "Archives",
+          icon: "archive",
+          viewer: "Contents (searchable tree, instant listing)",
+          tabs: [{ label: "Contents", primary: true }],
+          explanation: "Recognized as a supported .zip archive. Opens immediately without unpacking into your bucket.",
+          notes: [
+            ".zip keeps a table of contents at its end, so it lists at once regardless of size and individual files open straight away.",
+            "Encrypted files inside a .zip are listed and cannot be opened. Download individual files up to 256 MB."
+          ],
+          quote: ".zip keeps a table of contents at its end, so it lists at once, however large it is, and a file inside opens straight away.",
+          section: "Archives",
+          refPattern: ".zip"
+        },
+        {
+          id: "tar-archive",
+          type: "suffix",
+          patterns: [".tar"],
+          status: "supported",
+          category: "Archives",
+          icon: "archive",
+          viewer: "Contents (searchable tree)",
+          tabs: [{ label: "Contents", primary: true }],
+          explanation: "Recognized as a supported .tar archive. Opens on a searchable file tree without unpacking.",
+          notes: [
+            "Read from the start to list contents, stopping after 20 seconds or 4 GB unpacked (larger archives are listed in part).",
+            "Opening a file inside a .tar does not need to read the files before it. Individual files can be downloaded up to 256 MB."
+          ],
+          quote: ".tar is read the same way, but a file inside opens without reading the files before it.",
+          section: "Archives",
+          refPattern: ".tar"
+        },
+        {
+          id: "tgz-archive",
+          type: "suffix",
+          patterns: [".tgz"],
+          status: "supported",
+          category: "Archives",
+          icon: "archive",
+          viewer: "Contents (searchable tree)",
+          tabs: [{ label: "Contents", primary: true }],
+          explanation: "Recognized as a supported .tgz (gzipped tar) archive. Opens on a searchable file tree without unpacking.",
+          notes: [
+            "Has no table of contents: BioLab.run reads from the start and stops after 20 seconds or 4 GB unpacked.",
+            "Larger archives are listed in part; download them to see the rest. Individual files can be downloaded up to 256 MB."
+          ],
+          quote: ".tar.gz, .tgz and .tar.zst have no table of contents. To list one, BioLab.run reads it from the start, and stops after 20 seconds or 4 GB unpacked.",
+          section: "Archives",
+          refPattern: ".tgz"
+        },
+        {
+          id: "unsupported-single-archive",
+          type: "suffix",
+          patterns: [".7z", ".rar"],
+          status: "unsupported",
+          category: "Archives",
+          icon: "unsupported",
+          viewer: "Download only (not listed yet)",
+          tabs: [{ label: "Download", primary: true }],
+          explanation: "Explicitly documented as not supported for archive listing in the BioLab file explorer yet.",
+          notes: [
+            "Use Download to inspect the contents locally."
+          ],
+          quote: ".tar.bz2, .tar.xz, .7z and .rar are not listed yet: download them to open them.",
+          section: "Archives",
+          refPattern: ".7z, .rar"
+        },
+
+        // --- 7. Doc-mentioned ambiguous categories without exact extension lists ---
+        {
+          id: "peak-uncertain",
+          type: "suffix",
+          patterns: [".narrowpeak", ".broadpeak", ".gappedpeak", ".peak"],
+          status: "uncertain",
+          category: "Regions and tracks",
+          icon: "region",
+          viewer: "Not specified in documentation (peak files → Regions)",
+          tabs: [{ label: "Regions (if recognized)", primary: false }],
+          explanation: "The documentation states \"peak files\" open on Regions, but does not enumerate exact file extensions such as .narrowPeak or .broadPeak.",
+          notes: [
+            "Confirm in the BioLab workspace whether this specific peak extension is recognized by the Regions viewer."
+          ],
+          quote: ".bed, .bed.gz, bedGraph and peak files — Regions: metrics, plots and a search of the regions, with the table, text and the genome browser beside them.",
+          section: "Viewers / BED files",
+          refPattern: "peak files"
+        },
+        {
+          id: "image-uncertain",
+          type: "suffix",
+          patterns: [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".bmp", ".tif", ".tiff"],
+          status: "uncertain",
+          category: "Reports and pictures",
+          icon: "unknown",
+          viewer: "Not specified in documentation",
+          tabs: [],
+          explanation: "The documentation references \"pictures\" in Find by kind and Archives, but does NOT list specific image file extensions in the Viewers table.",
+          notes: [
+            "Because exact image extensions are not confirmed in the official documentation, this tool reports \"Not specified in documentation\" rather than guessing."
+          ],
+          quote: "The kinds are: reads (FASTQ), alignments, variants, regions and tracks, references, indexes, metrics, reports and pictures, tables and data, pipeline files and logs, and archives.",
+          section: "Find by kind / Archives",
+          refPattern: "pictures (unlisted ext.)"
+        },
+        {
+          id: "bgzip-generic-uncertain",
+          type: "suffix",
+          patterns: [".bgz", ".gz"],
+          status: "uncertain",
+          category: "Not specified in docs",
+          icon: "unknown",
+          viewer: "Not specified in documentation (By region if bgzip table + .tbi)",
+          tabs: [{ label: "By region (if bgzip + .tbi)", primary: false }],
+          explanation: "Cannot confirm the viewer from the file name alone. If this is a table compressed with bgzip (such as dbNSFP or CADD) with a .tbi index beside it, the docs state it opens in By region.",
+          notes: [
+            "By region shows up to 5,000 overlapping rows (or 20 rows or fewer on their side when a table has more than 40 columns)."
+          ],
+          quote: "Other tables compressed with bgzip, such as dbNSFP or CADD — By region, with its .tbi.",
+          section: "Viewers / By region",
+          refPattern: "bgzip tables (.gz / .bgz)"
+        }
+      ];
+
+      /* Pre-build compact reference rows shown in the Documented Formats card */
+      const REFERENCE_ROWS = [
+        { sample: "counts.tsv", labels: ".tsv, .csv", viewer: "Table → Sheet / Text", status: "supported" },
+        { sample: "notes.txt", labels: ".txt", viewer: "Table (if tabular) or Text", status: "uncertain" },
+        { sample: "summary.xlsx", labels: ".xlsx", viewer: "Table → Sheet / Workbook", status: "supported" },
+        { sample: "meta.json", labels: ".json, .log, .md", viewer: "Text with line numbers", status: "supported" },
+        { sample: "variants.vcf.gz", labels: ".vcf.gz", viewer: "Table, Summary, By region, IGV", status: "supported" },
+        { sample: "variants.vcf", labels: ".vcf", viewer: "Table, Summary, IGV*", status: "supported" },
+        { sample: "sample.g.vcf.gz", labels: ".gvcf.gz, .g.vcf.gz", viewer: "Table, Summary, .tbi: Region/IGV", status: "supported" },
+        { sample: "tumor.bam", labels: ".bam, .cram", viewer: "Header, IGV (with .bai/.crai)", status: "supported" },
+        { sample: "reads_R1.fastq.gz", labels: ".fastq, .fq, .fastq.gz", viewer: "Reads summary, Text", status: "supported" },
+        { sample: "reads_R1.fq.gz", labels: ".fq.gz", viewer: "Not specified in documentation", status: "uncertain" },
+        { sample: "qc_report.html", labels: ".html", viewer: "Quick preview / New tab", status: "supported" },
+        { sample: "regions.bed.gz", labels: ".bed, .bed.gz", viewer: "Regions, Table, Text, IGV", status: "supported" },
+        { sample: "signal.bedgraph.gz", labels: ".bedgraph, .bedgraph.gz", viewer: "Regions / IGV (.tbi if .gz)", status: "supported" },
+        { sample: "genes.gtf.gz", labels: ".gtf.gz, .wig", viewer: "IGV (Genome browser)", status: "supported" },
+        { sample: "hg38.fa.gz", labels: ".fa, .fasta, .fna", viewer: "Text, By region (.fai / .gzi)", status: "supported" },
+        { sample: "rows.parquet", labels: ".parquet", viewer: "Rows (1,000 at a time)", status: "supported" },
+        { sample: "matrix.npz", labels: ".npy, .npz", viewer: "Arrays (shape, type, preview)", status: "supported" },
+        { sample: "track.bw", labels: ".bw, .bb, .tdf", viewer: "Details, IGV (self-indexed)", status: "supported" },
+        { sample: "calls.maf", labels: ".seg, .bedpe, .maf", viewer: "Table, IGV (≤ 20 MB); MAF Summary", status: "supported" },
+        { sample: "tumor.bam.bai", labels: ".bai, .crai, .tbi, .fai", viewer: "Link to indexed file", status: "supported" },
+        { sample: "sample.hs_metrics", labels: "*_metrics", viewer: "Metrics charts/tables, Text", status: "supported" },
+        { sample: "msi.score", labels: ".score, .command.*", viewer: "Text or a table", status: "supported" },
+        { sample: "bundle.zip", labels: ".zip", viewer: "Contents tree (instant)", status: "supported" },
+        { sample: "run.tar.gz", labels: ".tar, .tar.gz, .tgz, .tar.zst", viewer: "Contents tree (≤ 20s / 4 GB)", status: "supported" },
+        { sample: "backup.tar.xz", labels: ".tar.bz2, .tar.xz, .7z, .rar", viewer: "Download only (not listed yet)", status: "unsupported" },
+        { sample: "plot.png", labels: "pictures (unlisted ext.)", viewer: "Not specified in documentation", status: "uncertain" }
+      ];
+
+      /* =====================================================================
+         DOM References
+         ===================================================================== */
+      const form = document.getElementById("analyzer-form");
+      const fileInput = document.getElementById("file-input");
+      const inlineClearBtn = document.getElementById("inline-clear-btn");
+      const resetBtn = document.getElementById("reset-btn");
+      const errorBanner = document.getElementById("error-banner");
+      const errorText = document.getElementById("error-text");
+      const examplesList = document.getElementById("examples-list");
+      const resultContainer = document.getElementById("result-container");
+      const historyBody = document.getElementById("history-body");
+      const historyCount = document.getElementById("history-count");
+      const clearHistoryBtn = document.getElementById("clear-history-btn");
+      const refTbody = document.getElementById("ref-tbody");
+      const refCount = document.getElementById("ref-count");
+      const filterPills = Array.from(document.querySelectorAll(".filter-pill"));
+      const srAnnouncer = document.getElementById("sr-announcer");
+
+      let history = loadHistory();
+      let currentResult = null;
+      let activeFilter = "all";
+
+      /* =====================================================================
+         Pure Input Parsing & Matching Logic
+         ===================================================================== */
+      function sanitizeAndParseInput(rawValue) {
+        const trimmed = String(rawValue ?? "").trim();
+
+        if (!trimmed) {
+          return {
+            ok: false,
+            error: "Please enter a file name to analyze (for example, sample.vcf.gz or counts.tsv)."
+          };
+        }
+
+        // Reject ASCII control characters / null bytes
+        if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
+          return {
+            ok: false,
+            error: "The file name contains invalid control characters. Please enter a valid file name."
+          };
+        }
+
+        // Detect folder paths ending in slash or backslash
+        if (/[\\/]+$/.test(trimmed)) {
+          return {
+            ok: false,
+            error: "This looks like a folder path rather than a file. In BioLab's file explorer, folders open in place—enter a file name inside the folder to predict its viewer."
+          };
+        }
+
+        // Detect path traversal inside the input
+        const hasTraversal = /(^|[\\/])\.\.([\\/]|$)/.test(trimmed);
+
+        // Extract basename if user pasted a full path or gs:// URI
+        const normalizedSlashes = trimmed.replace(/\\/g, "/");
+        const parts = normalizedSlashes.split("/");
+        const basename = parts[parts.length - 1];
+        const pathWasStripped = parts.length > 1;
+
+        if (!basename || /^\.+$/.test(basename)) {
+          return {
+            ok: false,
+            error: "Please enter a valid file name (names consisting only of dots like \".\" or \"..\" cannot be analyzed)."
+          };
+        }
+
+        const lower = basename.toLowerCase();
+
+        // Compute display extension for clarity (handling leading dotfiles)
+        const dotParts = basename.split(".");
+        const isLeadingDotOnly = basename.startsWith(".") && dotParts.length === 2;
+        const hasAnyExtension = dotParts.length > 1 && !isLeadingDotOnly;
+        const lastExt = hasAnyExtension ? "." + dotParts[dotParts.length - 1].toLowerCase() : null;
+
+        return {
+          ok: true,
+          raw: trimmed,
+          basename,
+          lower,
+          pathWasStripped,
+          hasTraversal,
+          dotCount: dotParts.length - 1,
+          isLeadingDotOnly,
+          hasAnyExtension,
+          lastExt
+        };
+      }
+
+      function analyzeFilename(rawValue) {
+        const parsed = sanitizeAndParseInput(rawValue);
+        if (!parsed.ok) {
+          return parsed;
+        }
+
+        const lower = parsed.lower;
+        let matchedRule = null;
+        let matchedPattern = null;
+
+        // Evaluate rules in deterministic specificity order
+        for (const rule of RULES) {
+          if (rule.type === "prefix") {
+            for (const p of rule.patterns) {
+              if (lower.startsWith(p) && lower.length > p.length) {
+                matchedRule = rule;
+                matchedPattern = p + "*";
+                break;
+              }
+            }
+          } else if (rule.type === "suffix") {
+            for (const p of rule.patterns) {
+              // Ensure a filename equal to just the extension (e.g. ".vcf") isn't treated as a valid named file unless prefix rule
+              if (lower.endsWith(p) && lower.length > p.length) {
+                matchedRule = rule;
+                matchedPattern = p;
+                break;
+              }
+            }
+          }
+          if (matchedRule) break;
+        }
+
+        // Build parse notes to educate user transparently
+        const parseNotes = [];
+        if (parsed.pathWasStripped) {
+          parseNotes.push("Extracted file name \"" + parsed.basename + "\" from the entered path.");
+        }
+        if (parsed.hasTraversal) {
+          parseNotes.push("Path contains \"../\" — note from docs: inside an archive, \"a file whose name would point outside the archive (../) is listed but not opened.\"");
+        }
+        if (matchedRule && matchedPattern && parsed.basename.slice(-matchedPattern.length) !== matchedPattern && matchedRule.type === "suffix") {
+          const isUpper = /[A-Z]/.test(parsed.basename.slice(-matchedPattern.length));
+          if (isUpper) {
+            parseNotes.push("Matched case-insensitively by normalizing the extension to lowercase (" + matchedPattern + ").");
+          }
+        }
+        if (parsed.dotCount >= 2 && matchedPattern && matchedPattern.includes(".")) {
+          parseNotes.push("Handled multiple dots in filename by prioritizing compound/trailing pattern \"" + matchedPattern + "\".");
+        }
+
+        if (matchedRule) {
+          return {
+            ok: true,
+            filename: parsed.basename,
+            raw: parsed.raw,
+            detectedPattern: matchedPattern,
+            status: matchedRule.status,
+            category: matchedRule.category,
+            icon: matchedRule.icon,
+            viewer: matchedRule.viewer,
+            tabs: matchedRule.tabs,
+            explanation: matchedRule.explanation,
+            notes: matchedRule.notes,
+            parseNotes,
+            quote: matchedRule.quote,
+            section: matchedRule.section
+          };
+        }
+
+        // Fallback: no extension (including single-dot hidden files like ".gitignore")
+        if (!parsed.hasAnyExtension) {
+          const label = parsed.isLeadingDotOnly ? "Dotfile (no extension)" : "No extension";
+          return {
+            ok: true,
+            filename: parsed.basename,
+            raw: parsed.raw,
+            detectedPattern: label,
+            status: "uncertain",
+            category: "Not specified in docs",
+            icon: "unknown",
+            viewer: "Not specified in documentation",
+            tabs: [],
+            explanation: parsed.isLeadingDotOnly
+              ? "This file starts with a dot and has no extension, and does not match the documented Nextflow .command.* pattern."
+              : "This file has no file extension and does not match Picard/GATK *_metrics. The documentation does not specify a viewer for generic extensionless files.",
+            notes: [
+              "If the file is plain text, the documentation mentions \"other text\" opens as text with line numbers, but does not confirm behavior by name alone.",
+              "Every file in the explorer still provides Open, Download, and a link to the object in the Google Cloud console."
+            ],
+            parseNotes,
+            quote: ".json, .log, .md, other text — Text, with line numbers.",
+            section: "Viewers"
+          };
+        }
+
+        // Fallback: unrecognized extension
+        return {
+          ok: true,
+          filename: parsed.basename,
+          raw: parsed.raw,
+          detectedPattern: parsed.lastExt,
+          status: "uncertain",
+          category: "Not specified in docs",
+          icon: "unknown",
+          viewer: "Not specified in documentation",
+          tabs: [],
+          explanation: "The extension \"" + parsed.lastExt + "\" is not listed in the official BioLab.run file explorer documentation, so this tool does not guess a viewer.",
+          notes: [
+            "Every file in the file explorer has Open, Download, and a link to the same object in the Google Cloud console.",
+            "If this file is actually plain text, the docs note \"other text\" opens with line numbers; if it is a bgzip-compressed table with a .tbi index, it opens in By region."
+          ],
+          parseNotes,
+          quote: "Each file has Open, Download, and a link to the same object in the Google Cloud console.",
+          section: "Browsing"
+        };
+      }
+
+      /* =====================================================================
+         UI Helpers & Safe DOM Builders (no unsanitized innerHTML)
+         ===================================================================== */
+      function el(tag, attrs, children) {
+        const node = document.createElement(tag);
+        if (attrs) {
+          for (const [k, v] of Object.entries(attrs)) {
+            if (k === "className") node.className = v;
+            else if (k === "text") node.textContent = v;
+            else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+            else if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+          }
+        }
+        if (children) {
+          for (const child of children) {
+            if (child === null || child === undefined) continue;
+            node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+          }
+        }
+        return node;
+      }
+
+      function statusDisplayLabel(status) {
+        if (status === "supported") return "Supported";
+        if (status === "unsupported") return "Unsupported";
+        return "Uncertain";
+      }
+
+      function statusBadgeSvg(status) {
+        if (status === "supported") {
+          return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+        }
+        if (status === "unsupported") {
+          return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+        }
+        return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+      }
+
+      function announce(msg) {
+        srAnnouncer.textContent = "";
+        window.setTimeout(() => {
+          srAnnouncer.textContent = msg;
+        }, 30);
+      }
+
+      function showError(message) {
+        errorText.textContent = message;
+        errorBanner.hidden = false;
+        fileInput.setAttribute("aria-invalid", "true");
+      }
+
+      function clearError() {
+        errorText.textContent = "";
+        errorBanner.hidden = true;
+        fileInput.setAttribute("aria-invalid", "false");
+      }
+
+      function syncInlineClear() {
+        inlineClearBtn.hidden = fileInput.value.length === 0;
+      }
+
+      /* =====================================================================
+         Copy Result (Clipboard API + offline file:// fallback)
+         ===================================================================== */
+      function formatResultForCopy(res) {
+        const lines = [
+          "BioLab.run File Viewer Prediction",
+          "---------------------------------",
+          "File: " + res.filename,
+          "Detected pattern: " + res.detectedPattern,
+          "Status: " + statusDisplayLabel(res.status),
+          "Category: " + res.category,
+          "Predicted viewer: " + res.viewer,
+          "Why: " + res.explanation
+        ];
+        if (res.notes.length > 0) {
+          lines.push("Notes: " + res.notes.join(" "));
+        }
+        lines.push("Docs quote (" + res.section + "): \"" + res.quote + "\"");
+        lines.push("Source: " + DOC_URL);
+        return lines.join("\n");
+      }
+
+      async function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (_err) {
+            // Fall through to execCommand fallback
+          }
+        }
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.top = "-9999px";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return ok;
+        } catch (_err) {
+          return false;
+        }
+      }
+
+      /* =====================================================================
+         Render Functions
+         ===================================================================== */
+      function renderEmptyState() {
+        resultContainer.innerHTML = "";
+        const iconWrap = el("div", { className: "empty-icon", "aria-hidden": "true" });
+        iconWrap.innerHTML = ICONS.text;
+
+        const empty = el("div", { className: "result-empty" }, [
+          iconWrap,
+          el("h2", { text: "Ready to check a file name" }),
+          el("p", {
+            text: "Type a filename above or pick any example chip to inspect its predicted BioLab.run viewer, category, companion index requirements, and documentation source."
+          })
+        ]);
+        resultContainer.appendChild(empty);
+      }
+
+      function renderResult(res) {
+        // Trigger subtle re-entry animation
+        resultContainer.classList.add("is-refreshing");
+        void resultContainer.offsetWidth;
+        resultContainer.classList.remove("is-refreshing");
+
+        resultContainer.innerHTML = "";
+
+        const iconBox = el("div", {
+          className: "category-icon-box" + (res.status !== "supported" ? " tone-" + res.status : ""),
+          "aria-hidden": "true"
+        });
+        iconBox.innerHTML = ICONS[res.icon] || ICONS.unknown;
+
+        const filenameHeading = el("h3", { className: "result-filename", text: res.filename });
+        const metaPills = el("div", { className: "meta-pills" }, [
+          el("span", { className: "meta-pill mono", text: "Pattern: " + res.detectedPattern }),
+          el("span", { className: "meta-pill", text: "Category: " + res.category })
+        ]);
+
+        const metaGroup = el("div", { className: "result-file-meta" }, [
+          iconBox,
+          el("div", { className: "result-filename-group" }, [filenameHeading, metaPills])
+        ]);
+
+        const statusBadge = el("span", { className: "status-badge " + res.status });
+        statusBadge.innerHTML = statusBadgeSvg(res.status);
+        statusBadge.appendChild(document.createTextNode(statusDisplayLabel(res.status)));
+
+        const copyBtn = el("button", {
+          type: "button",
+          className: "btn btn-secondary btn-compact btn-copy",
+          id: "copy-result-btn"
+        });
+        const copyIconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+        const checkIconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+        copyBtn.innerHTML = copyIconHtml;
+        copyBtn.appendChild(document.createTextNode("Copy result"));
+
+        copyBtn.addEventListener("click", async () => {
+          const ok = await copyText(formatResultForCopy(res));
+          if (ok) {
+            copyBtn.classList.add("is-copied");
+            copyBtn.innerHTML = checkIconHtml;
+            copyBtn.appendChild(document.createTextNode("Copied!"));
+            announce("Result copied to clipboard.");
+            window.setTimeout(() => {
+              copyBtn.classList.remove("is-copied");
+              copyBtn.innerHTML = copyIconHtml;
+              copyBtn.appendChild(document.createTextNode("Copy result"));
+            }, 2200);
+          } else {
+            announce("Could not copy automatically. Please select and copy the result text manually.");
+          }
+        });
+
+        const header = el("div", { className: "result-header" }, [
+          metaGroup,
+          el("div", { className: "result-header-actions" }, [statusBadge, copyBtn])
+        ]);
+
+        // Viewer Hero Block
+        const heroChildren = [
+          el("div", { className: "section-eyebrow", text: "Predicted viewer" }),
+          el("p", { className: "viewer-name", text: res.viewer })
+        ];
+
+        if (res.tabs && res.tabs.length > 0) {
+          const tabRow = el("div", { className: "viewer-tabs", "aria-label": "Available viewer tabs" },
+            res.tabs.map((t) =>
+              el("span", {
+                className: "viewer-tab-chip" + (t.primary ? " primary" : ""),
+                text: t.label
+              })
+            )
+          );
+          heroChildren.push(tabRow);
+        }
+
+        const viewerHero = el("div", {
+          className: "viewer-hero" + (res.status !== "supported" ? " tone-" + res.status : "")
+        }, heroChildren);
+
+        // Parsing notes (uppercase normalization, multi-dot, path extraction)
+        const bodyChildren = [viewerHero];
+
+        if (res.parseNotes && res.parseNotes.length > 0) {
+          for (const note of res.parseNotes) {
+            const pNote = el("div", { className: "parse-note" });
+            pNote.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+            pNote.appendChild(el("span", { text: note }));
+            bodyChildren.push(pNote);
+          }
+        }
+
+        // Why & Notes Grid
+        const whyPanel = el("div", { className: "info-panel" }, [
+          el("div", { className: "section-eyebrow", text: "Why this viewer is selected" }),
+          el("p", { text: res.explanation })
+        ]);
+
+        const notesList = el("ul", {}, res.notes.map((n) => el("li", { text: n })));
+        const notesPanel = el("div", { className: "info-panel" }, [
+          el("div", { className: "section-eyebrow", text: "Documented behavior & limits" }),
+          notesList
+        ]);
+
+        bodyChildren.push(el("div", { className: "result-grid" }, [whyPanel, notesPanel]));
+
+        // Exact Doc Quote Box
+        const docLink = el("a", {
+          href: DOC_URL,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "docs.biolab.run/workspaces/file-explorer/"
+        });
+        const quoteMeta = el("div", { className: "doc-quote-meta" }, [
+          document.createTextNode("Source section: " + res.section + " · "),
+          docLink
+        ]);
+        const quoteBox = el("div", { className: "doc-quote-box" }, [
+          el("div", { className: "section-eyebrow", text: "Exact documentation excerpt" }),
+          el("p", { className: "doc-quote-text", text: "\"" + res.quote + "\"" }),
+          quoteMeta
+        ]);
+        bodyChildren.push(quoteBox);
+
+        const body = el("div", { className: "result-body" }, bodyChildren);
+
+        resultContainer.appendChild(header);
+        resultContainer.appendChild(body);
+      }
+
+      /* =====================================================================
+         History Persistence (safe try/catch for restricted offline contexts)
+         ===================================================================== */
+      function loadHistory() {
+        try {
+          const raw = window.localStorage.getItem(HISTORY_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed.slice(0, MAX_HISTORY) : [];
+        } catch (_err) {
+          return [];
+        }
+      }
+
+      function saveHistory() {
+        try {
+          window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+        } catch (_err) {
+          // Ignore storage quota / privacy mode errors gracefully
+        }
+      }
+
+      function pushHistory(res) {
+        const entry = {
+          filename: res.filename,
+          status: res.status,
+          pattern: res.detectedPattern
+        };
+        history = [entry, ...history.filter((h) => h.filename.toLowerCase() !== res.filename.toLowerCase())].slice(0, MAX_HISTORY);
+        saveHistory();
+        renderHistory();
+      }
+
+      function renderHistory() {
+        historyCount.textContent = String(history.length);
+        clearHistoryBtn.hidden = history.length === 0;
+        historyBody.innerHTML = "";
+
+        if (history.length === 0) {
+          historyBody.appendChild(
+            el("p", {
+              className: "history-empty",
+              text: "No files tested yet. Analyzed files appear here for quick re-testing."
+            })
+          );
+          return;
+        }
+
+        const ul = el("ul", { className: "history-list", "aria-label": "Recently tested files" });
+        for (const item of history) {
+          const btn = el("button", {
+            type: "button",
+            className: "history-item",
+            title: "Re-analyze " + item.filename,
+            onclick: () => runAnalysis(item.filename, { focusResult: false })
+          }, [
+            el("span", { className: "history-item-main" }, [
+              el("span", { className: "legend-dot dot-" + item.status, "aria-hidden": "true" }),
+              el("span", { className: "history-filename", text: item.filename })
+            ]),
+            el("span", {
+              className: "history-status-label " + item.status,
+              text: statusDisplayLabel(item.status)
+            })
+          ]);
+          ul.appendChild(el("li", {}, [btn]));
+        }
+        historyBody.appendChild(ul);
+      }
+
+      /* =====================================================================
+         Examples & Reference Table
+         ===================================================================== */
+      function renderExamples() {
+        examplesList.innerHTML = "";
+        for (const ex of EXAMPLES) {
+          const chip = el("button", {
+            type: "button",
+            className: "example-chip",
+            onclick: () => runAnalysis(ex.name, { focusResult: false })
+          }, [
+            el("span", { className: "chip-dot dot-" + ex.status, "aria-hidden": "true" }),
+            el("span", { text: ex.name })
+          ]);
+          examplesList.appendChild(chip);
+        }
+      }
+
+      function renderReferenceTable() {
+        const filtered = activeFilter === "all"
+          ? REFERENCE_ROWS
+          : REFERENCE_ROWS.filter((r) => r.status === activeFilter);
+
+        refCount.textContent = String(filtered.length);
+        refTbody.innerHTML = "";
+
+        for (const row of filtered) {
+          const tryBtn = el("button", {
+            type: "button",
+            className: "ref-try-btn",
+            title: "Test " + row.sample,
+            text: row.sample,
+            onclick: () => runAnalysis(row.sample, { focusResult: false })
+          });
+          const patternCell = el("td", {}, [
+            tryBtn,
+            el("div", {
+              style: "color: var(--text-muted); font-size: 0.74rem; font-family: var(--font-mono);",
+              text: row.labels
+            })
+          ]);
+          const viewerCell = el("td", { text: row.viewer });
+          const statusCell = el("td", {}, [
+            el("span", {
+              className: "ref-status-tag " + row.status,
+              text: row.status === "unsupported" ? "Not listed yet" : statusDisplayLabel(row.status)
+            })
+          ]);
+          refTbody.appendChild(el("tr", {}, [patternCell, viewerCell, statusCell]));
+        }
+      }
+
+      /* =====================================================================
+         Controller Actions
+         ===================================================================== */
+      function runAnalysis(rawName, options) {
+        const opts = options || {};
+        fileInput.value = rawName;
+        syncInlineClear();
+
+        const result = analyzeFilename(rawName);
+        if (!result.ok) {
+          showError(result.error);
+          if (!opts.keepCurrentResult) {
+            currentResult = null;
+            renderEmptyState();
+          }
+          fileInput.focus();
+          return;
+        }
+
+        clearError();
+        currentResult = result;
+        renderResult(result);
+        pushHistory(result);
+        announce(
+          result.filename + ": " + statusDisplayLabel(result.status) + ". Predicted viewer: " + result.viewer + "."
+        );
+
+        if (opts.scrollOnMobile && window.innerWidth <= 640) {
+          resultContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+
+      function handleReset() {
+        fileInput.value = "";
+        syncInlineClear();
+        clearError();
+        currentResult = null;
+        renderEmptyState();
+        fileInput.focus();
+        announce("Input and result cleared.");
+      }
+
+      /* =====================================================================
+         Event Listeners
+         ===================================================================== */
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        runAnalysis(fileInput.value, { scrollOnMobile: true });
+      });
+
+      fileInput.addEventListener("input", () => {
+        syncInlineClear();
+        if (!errorBanner.hidden && fileInput.value.trim().length > 0) {
+          clearError();
+        }
+      });
+
+      inlineClearBtn.addEventListener("click", () => {
+        fileInput.value = "";
+        syncInlineClear();
+        clearError();
+        fileInput.focus();
+        announce("Input cleared.");
+      });
+
+      resetBtn.addEventListener("click", handleReset);
+
+      clearHistoryBtn.addEventListener("click", () => {
+        history = [];
+        saveHistory();
+        renderHistory();
+        announce("Recent test history cleared.");
+      });
+
+      for (const pill of filterPills) {
+        pill.addEventListener("click", () => {
+          activeFilter = pill.getAttribute("data-filter") || "all";
+          for (const p of filterPills) {
+            p.setAttribute("aria-pressed", String(p === pill));
+          }
+          renderReferenceTable();
+        });
+      }
+
+      // Initialize UI
+      renderExamples();
+      renderHistory();
+      renderReferenceTable();
+      syncInlineClear();
+    })();
+  </script>
+</body>
+</html>
